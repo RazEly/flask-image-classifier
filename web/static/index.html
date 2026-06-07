@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PictureServer — Sign in</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>PictureServer</h1>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Log in</h2>
+      <form id="login-form">
+        <input name="username" placeholder="username" autocomplete="username" required />
+        <input name="password" type="password" placeholder="password" autocomplete="current-password" required />
+        <button type="submit">Log in</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Register</h2>
+      <form id="register-form">
+        <input name="username" placeholder="username" autocomplete="username" required />
+        <input name="password" type="password" placeholder="password" autocomplete="new-password" required />
+        <button type="submit" class="secondary">Create account</button>
+      </form>
+    </section>
+
+    <p id="auth-msg" class="msg"></p>
+  </main>
+
+  <script src="/static/auth.js"></script>
+</body>
+</html>

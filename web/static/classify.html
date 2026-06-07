@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PictureServer — Classify</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>PictureServer</h1>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-head">
+        <h2>Classify image</h2>
+        <button id="logout-btn" class="secondary small">Log out</button>
+      </div>
+      <p id="user-label" class="muted"></p>
+      <form id="classify-form">
+        <input type="file" name="image" accept="image/png,image/jpeg" required />
+        <button type="submit">Upload &amp; classify</button>
+      </form>
+      <p class="muted">PNG or JPEG only.</p>
+      <p id="classify-msg" class="msg"></p>
+      <ul id="results"></ul>
+    </section>
+  </main>
+
+  <script src="/static/classify.js"></script>
+</body>
+</html>
