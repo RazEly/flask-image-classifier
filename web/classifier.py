@@ -4,17 +4,18 @@ Model + labels are bundled artifacts produced by export_model.py.
 No torch/torchvision at runtime; preprocessing replicates the torchvision
 MobileNet_V3_Small_Weights.IMAGENET1K_V1 transform.
 """
+
 import os
 
-_MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
-_ONNX_PATH = os.path.join(_MODEL_DIR, "mobilenet_v3_small.onnx")
-_LABELS_PATH = os.path.join(_MODEL_DIR, "imagenet_classes.txt")
+MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
+ONNX_PATH = os.path.join(MODEL_DIR, "mobilenet_v3_small.onnx")
+LABELS_PATH = os.path.join(MODEL_DIR, "imagenet_classes.txt")
 
 # torchvision IMAGENET1K_V1 transform params
-_RESIZE = 256
-_CROP = 224
-_MEAN = (0.485, 0.456, 0.406)
-_STD = (0.229, 0.224, 0.225)
+RESIZE = 256
+CROP = 224
+MEAN = (0.485, 0.456, 0.406)
+STD = (0.229, 0.224, 0.225)
 
 _session = None
 _labels = None
@@ -27,19 +28,19 @@ def _preprocess(img):
     # Resize shorter side to 256 (bilinear, antialiased), keep aspect ratio.
     w, h = img.size
     if w < h:
-        new_w, new_h = _RESIZE, round(_RESIZE * h / w)
+        new_w, new_h = RESIZE, round(RESIZE * h / w)
     else:
-        new_w, new_h = round(_RESIZE * w / h), _RESIZE
+        new_w, new_h = round(RESIZE * w / h), RESIZE
     img = img.resize((new_w, new_h), Image.BILINEAR)
 
     # Center crop 224x224.
-    left = (new_w - _CROP) // 2
-    top = (new_h - _CROP) // 2
-    img = img.crop((left, top, left + _CROP, top + _CROP))
+    left = (new_w - CROP) // 2
+    top = (new_h - CROP) // 2
+    img = img.crop((left, top, left + CROP, top + CROP))
 
-    arr = np.asarray(img, dtype=np.float32) / 255.0          # HWC, [0,1]
-    arr = (arr - np.array(_MEAN, dtype=np.float32)) / np.array(_STD, dtype=np.float32)
-    arr = arr.transpose(2, 0, 1)[np.newaxis, :]              # 1xCxHxW
+    arr = np.asarray(img, dtype=np.float32) / 255.0  # HWC, [0,1]
+    arr = (arr - np.array(MEAN, dtype=np.float32)) / np.array(STD, dtype=np.float32)
+    arr = arr.transpose(2, 0, 1)[np.newaxis, :]  # 1xCxHxW
     return np.ascontiguousarray(arr, dtype=np.float32)
 
 
@@ -49,8 +50,8 @@ def classify(img) -> list[dict]:
     import onnxruntime as ort
 
     if _session is None:
-        _session = ort.InferenceSession(_ONNX_PATH, providers=["CPUExecutionProvider"])
-        with open(_LABELS_PATH) as f:
+        _session = ort.InferenceSession(ONNX_PATH, providers=["CPUExecutionProvider"])
+        with open(LABELS_PATH) as f:
             _labels = [line.strip() for line in f if line.strip()]
 
     tensor = _preprocess(img)
