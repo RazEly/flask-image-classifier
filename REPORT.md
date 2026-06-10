@@ -28,7 +28,9 @@ Single Flask file containing all server logic. Endpoints are exactly those speci
 
 - **Classifier — raw softmax, not normalized:** The spec says scores must satisfy `0 < score ≤ 1.0` and `sum between 0 and 1`. MobileNetV3 produces logits over 1000 ImageNet classes. Applying softmax gives probabilities that sum to exactly 1 across all 1000 classes. Returning only the top-5 raw probabilities means their sum is naturally < 1 — no normalization required, no rounding hazard. An earlier version divided each top-5 score by their sum (making them sum to exactly 1), but `round(..., 4)` on each value then caused the sum to reach 1.0001, failing the spec constraint.
 
-- **`health` field:** The spec says `"ok"` if classification *can be done*, `"error"` otherwise. Since the model is baked into the Docker image and loaded at first request, health is always `"ok"` once the server is running. A more thorough implementation would track whether the last classify call succeeded, but the spec doesn't define a staleness window — `"ok"` after a successful model load is correct and sufficient.
+- **`health` field:** The spec says `"ok"` if classification *can be done*, `"error"` otherwise. `/status` calls `classifier.healthy()`, which lazily loads the ONNX session (thread-safe, double-checked lock) and reports `"error"` if the model files are missing or fail to load — an honest check rather than a hardcoded `"ok"`.
+
+- **JSON error bodies everywhere:** Flask's default error pages are HTML, which would violate the "error responses SHALL be JSON" rule for 404s, 413s, and uncaught exceptions. App-level `errorhandler`s for `HTTPException` and `Exception` convert every error into the spec's `{"error": {"http_status", "message"}}` shape. Uncaught exceptions are logged server-side but return a generic message — internals are not leaked to clients.
 
 ---
 
@@ -47,9 +49,9 @@ Lists `flask`, `gunicorn`, `pillow`, `werkzeug`, `onnxruntime`, and `numpy`. PyT
 
 ---
 
-### `docker-compose.yml` and `docker-compose.tests.yml`
+### `docker-compose.yml`
 
-Identical files. The spec structure lists only `docker-compose.tests.yml`, but the spec command is `docker-compose up` which reads `docker-compose.yml` by default. Both files exist so both invocations work.
+The single compose file the spec structure requires; `docker-compose up` in the root builds `web/` and serves on port 5000.
 
 ---
 
@@ -74,9 +76,9 @@ Notable: `test_logout_token_invalidated` re-uses the same token after logout and
 
 ---
 
-### `test_interop_ID1_ID2_ID3.py`
+### `interop_tests/test_interop_ID1_ID2_ID3.py`
 
-5 tests designed to be run against **any** classmate's server. They only test what `interface.md` specifies and are safe to run against unknown implementations:
+5 tests designed to be run against **any** classmate's server. They depend only on `pytest` + `requests` (the test image is a pre-built file in `interop_tests/assets/`, so no Pillow needed on the grading machine), only test what `interface.md` specifies, and are safe to run against unknown implementations:
 
 1. **Full lifecycle** — the golden path works end-to-end.
 2. **Auth enforcement** — all three protected endpoints return 401 with a spec-shaped JSON body (not HTML, not a different structure).

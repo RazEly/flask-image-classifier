@@ -11,10 +11,10 @@
 - **No HTTPS / secure transport** assumed; bearer tokens sent over plain HTTP.
 
 ## Classifier endpoint
-- **No file-size limit.** No `MAX_CONTENT_LENGTH`. Large upload = OOM / DoS. `app.py:150`.
-- **Format check by filename suffix only** (`.png`/`.jpeg`). `.jpg` rejected; misnamed file passes suffix then maybe fails decode. Weak validation.
-- **Model loads in request (lazy).** First user eats multi-second latency; concurrent first requests double-load model (no lock). `classifier.py:52`.
-- **Exception text leaked to client** via `f"Classification failed: {e}"`. `app.py:167`.
+- ~~No file-size limit~~ — fixed: `MAX_CONTENT_LENGTH = 50MB`, 413 returned as spec-shaped JSON.
+- **Format check by filename suffix only** (`.png`/`.jpeg`). `.jpg` rejected (per spec wording); misnamed file passes suffix then maybe fails decode. Weak validation.
+- **Model loads in request (lazy).** First user still eats multi-second latency, but double-load race fixed (double-checked lock in `classifier._ensure_loaded`).
+- ~~Exception text leaked to client~~ — fixed: generic message, details logged server-side only.
 
 ## Metrics
 - `/status` excluded from counts, so its failures (401) are invisible. Counter semantics arbitrary; lost on restart.
@@ -25,9 +25,9 @@
 - **ONNX model committed to repo** (`.onnx` + `.onnx.data`) — large binaries in git.
 
 ## Repo hygiene
-- `__pycache__/`, `.pytest_cache/`, `.venv/` present in tree — confirm `.gitignore` covers them.
-- `HW1_ID1_ID2_ID3.txt` / `test_interop_ID1_ID2_ID3.py` placeholder IDs unfilled.
+- `__pycache__/`, `.pytest_cache/`, `.venv/` present in tree — `.gitignore` covers them, none tracked.
+- `HW1_ID1_ID2_ID3.txt` / `interop_tests/test_interop_ID1_ID2_ID3.py` placeholder IDs unfilled — **must rename with real student IDs before submission**.
 
 ## Top risks
-1. In-memory state + multi-worker race (correctness).
-2. No upload size limit (DoS).
+1. In-memory state + multi-worker race (correctness) — mitigated by `-w 1`, but inherent to design.
+2. No rate limiting on `/login` (brute force).

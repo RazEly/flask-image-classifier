@@ -6,6 +6,7 @@ MobileNet_V3_Small_Weights.IMAGENET1K_V1 transform.
 """
 
 import os
+import threading
 
 MODEL_DIR = os.path.dirname(os.path.abspath(__file__))
 ONNX_PATH = os.path.join(MODEL_DIR, "mobilenet_v3_small.onnx")
@@ -19,6 +20,30 @@ STD = (0.229, 0.224, 0.225)
 
 _session = None
 _labels = None
+_load_lock = threading.Lock()
+
+
+def _ensure_loaded():
+    global _session, _labels
+    if _session is not None:
+        return
+    with _load_lock:
+        if _session is not None:
+            return
+        import onnxruntime as ort
+        session = ort.InferenceSession(ONNX_PATH, providers=["CPUExecutionProvider"])
+        with open(LABELS_PATH) as f:
+            _labels = [line.strip() for line in f if line.strip()]
+        _session = session
+
+
+def healthy() -> bool:
+    """True iff the model can be loaded and classification is possible."""
+    try:
+        _ensure_loaded()
+        return True
+    except Exception:
+        return False
 
 
 def _preprocess(img):
@@ -45,15 +70,9 @@ def _preprocess(img):
 
 
 def classify(img) -> list[dict]:
-    global _session, _labels
     import numpy as np
-    import onnxruntime as ort
 
-    if _session is None:
-        _session = ort.InferenceSession(ONNX_PATH, providers=["CPUExecutionProvider"])
-        with open(LABELS_PATH) as f:
-            _labels = [line.strip() for line in f if line.strip()]
-
+    _ensure_loaded()
     tensor = _preprocess(img)
     input_name = _session.get_inputs()[0].name
     logits = _session.run(None, {input_name: tensor})[0][0]

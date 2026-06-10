@@ -2,11 +2,13 @@ import secrets
 import time
 
 from flask import Flask, jsonify, request, send_from_directory
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from classifier import classify
+from classifier import classify, healthy
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # reject absurd uploads (413)
 
 # --- In-memory state ---
 USERS: dict[str, str] = {}   # username -> password_hash
@@ -35,6 +37,19 @@ def require_auth():
     if not token or token not in TOKENS:
         return None, json_error(401, "Missing or invalid token")
     return TOKENS[token], None
+
+
+# The spec requires every error response to carry the JSON error body; without
+# these handlers Flask emits HTML pages for 404/405/413 and uncaught exceptions.
+@app.errorhandler(HTTPException)
+def handle_http_exception(e):
+    return json_error(e.code, e.description)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(e):
+    app.logger.exception("Unhandled error")
+    return json_error(500, "Internal server error")
 
 
 @app.after_request
@@ -68,7 +83,7 @@ def register():
         return json_error(405, "Method not allowed")
 
     data = request.get_json(silent=True)
-    if not data or "username" not in data or "password" not in data:
+    if not isinstance(data, dict) or "username" not in data or "password" not in data:
         return json_error(400, "Missing username or password")
 
     username = data["username"]
@@ -90,7 +105,7 @@ def login():
         return json_error(405, "Method not allowed")
 
     data = request.get_json(silent=True)
-    if not data or "username" not in data or "password" not in data:
+    if not isinstance(data, dict) or "username" not in data or "password" not in data:
         return json_error(400, "Missing username or password")
 
     username = data["username"]
@@ -132,7 +147,7 @@ def status():
         "status": {
             "uptime": round(time.time() - START_TIME, 1),
             "processed": {"success": SUCCESS, "fail": FAIL},
-            "health": "ok",
+            "health": "ok" if healthy() else "error",
             "api_version": 1,
         }
     }), 200
@@ -163,8 +178,9 @@ def classifier():
 
     try:
         matches = classify(img)
-    except Exception as e:
-        return json_error(500, f"Classification failed: {e}")
+    except Exception:
+        app.logger.exception("Classification failed")
+        return json_error(500, "Classification failed")
 
     return jsonify({"matches": matches}), 200
 

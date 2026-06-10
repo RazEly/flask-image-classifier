@@ -2,14 +2,13 @@
 Interoperability tests — test only interface.md-specified behavior.
 Run against any compliant server by setting SERVER_URL env var.
 """
-import io
 import os
 import uuid
 
 import requests
-from PIL import Image
 
 BASE_URL = os.environ.get("SERVER_URL", "http://localhost:5000")
+ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 
 def _fresh_user():
@@ -17,11 +16,8 @@ def _fresh_user():
 
 
 def _png():
-    img = Image.new("RGB", (32, 32), color=(80, 120, 160))
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
+    with open(os.path.join(ASSETS_DIR, "sample.png"), "rb") as f:
+        return f.read()
 
 
 def test_interop_full_lifecycle():
