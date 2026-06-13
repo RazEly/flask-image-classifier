@@ -77,7 +77,7 @@ def classify_page():
 
 # --- Endpoints ---
 
-@app.route("/register", methods=["POST", "GET", "PUT", "DELETE", "PATCH"])
+@app.route("/register", methods=["POST", "GET", "PUT", "DELETE", "PATCH"], provide_automatic_options=False)
 def register():
     if request.method != "POST":
         return json_error(405, "Method not allowed")
@@ -99,7 +99,7 @@ def register():
     return jsonify({"message": "User registered successfully"}), 201
 
 
-@app.route("/login", methods=["POST", "GET", "PUT", "DELETE", "PATCH"])
+@app.route("/login", methods=["POST", "GET", "PUT", "DELETE", "PATCH"], provide_automatic_options=False)
 def login():
     if request.method != "POST":
         return json_error(405, "Method not allowed")
@@ -111,6 +111,9 @@ def login():
     username = data["username"]
     password = data["password"]
 
+    if not isinstance(username, str) or not isinstance(password, str) or not username or not password:
+        return json_error(400, "username and password must be non-empty strings")
+
     if username not in USERS or not check_password_hash(USERS[username], password):
         return json_error(401, "Invalid username or password")
 
@@ -119,7 +122,7 @@ def login():
     return jsonify({"token": token}), 200
 
 
-@app.route("/logout", methods=["POST", "GET", "PUT", "DELETE", "PATCH"])
+@app.route("/logout", methods=["POST", "GET", "PUT", "DELETE", "PATCH"], provide_automatic_options=False)
 def logout():
     if request.method != "POST":
         return json_error(405, "Method not allowed")
@@ -133,7 +136,7 @@ def logout():
     return jsonify({"message": "Logged out successfully"}), 200
 
 
-@app.route("/status", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
+@app.route("/status", methods=["GET", "POST", "PUT", "DELETE", "PATCH"], provide_automatic_options=False)
 def status():
     # /status is not in COUNTED_ENDPOINTS, so count_request() ignores it.
     if request.method != "GET":
@@ -153,7 +156,7 @@ def status():
     }), 200
 
 
-@app.route("/classifier", methods=["POST", "GET", "PUT", "DELETE", "PATCH"])
+@app.route("/classifier", methods=["POST", "GET", "PUT", "DELETE", "PATCH"], provide_automatic_options=False)
 def classifier():
     if request.method != "POST":
         return json_error(405, "Method not allowed")
@@ -172,7 +175,12 @@ def classifier():
 
     try:
         from PIL import Image
-        img = Image.open(file.stream).convert("RGB")
+        src = Image.open(file.stream)
+        # Validate by decoded content, not filename suffix: the suffix is
+        # attacker-controlled, so a GIF/BMP renamed .png would otherwise pass.
+        if src.format not in ("PNG", "JPEG"):
+            return json_error(400, "Unsupported image format")
+        img = src.convert("RGB")
     except Exception:
         return json_error(400, "Unsupported image format")
 

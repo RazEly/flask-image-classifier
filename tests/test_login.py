@@ -31,6 +31,17 @@ def test_login_missing_fields():
     assert r.json()["error"]["http_status"] == 400
 
 
+def test_login_non_string_credentials():
+    """Non-string username/password is a malformed request -> 400 (mirrors /register validation)."""
+    r = requests.post(f"{BASE_URL}/login", json={"username": 123, "password": "x"}, timeout=10)
+    assert r.status_code == 400
+    assert r.json()["error"]["http_status"] == 400
+
+    r = requests.post(f"{BASE_URL}/login", json={"username": "someone", "password": None}, timeout=10)
+    assert r.status_code == 400
+    assert r.json()["error"]["http_status"] == 400
+
+
 def test_login_wrong_method():
     r = requests.get(f"{BASE_URL}/login", timeout=10)
     assert r.status_code == 405

@@ -32,6 +32,17 @@ def test_register_missing_username():
     assert r.json()["error"]["http_status"] == 400
 
 
+def test_register_non_string_credentials():
+    """spec line 72: username and password SHALL be strings. Non-string -> 400."""
+    r = requests.post(f"{BASE_URL}/register", json={"username": 123, "password": "secret"}, timeout=10)
+    assert r.status_code == 400
+    assert r.json()["error"]["http_status"] == 400
+
+    r = requests.post(f"{BASE_URL}/register", json={"username": "user_x", "password": None}, timeout=10)
+    assert r.status_code == 400
+    assert r.json()["error"]["http_status"] == 400
+
+
 def test_register_wrong_method():
     r = requests.get(f"{BASE_URL}/register", timeout=10)
     assert r.status_code == 405

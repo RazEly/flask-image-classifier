@@ -82,6 +82,43 @@ def test_classifier_corrupt_image(auth_token):
     assert r.json()["error"]["http_status"] == 400
 
 
+def test_classifier_missing_image_field(auth_token):
+    """spec line 178: the form field 'image' is required; omitting it is a 400 (distinct from a bad file)."""
+    r = requests.post(
+        f"{BASE_URL}/classifier",
+        headers={"Authorization": f"Bearer {auth_token}"},
+        files={"notimage": ("x.png", _make_png_bytes(), "image/png")},
+        timeout=10,
+    )
+    assert r.status_code == 400
+    assert r.headers["Content-Type"].startswith("application/json")
+    assert r.json()["error"]["http_status"] == 400
+
+
+def test_classifier_valid_image_wrong_suffix(auth_token):
+    """spec line 182: uploads MUST end in .png or .jpeg. Valid PNG bytes named .txt -> 400."""
+    r = requests.post(
+        f"{BASE_URL}/classifier",
+        headers={"Authorization": f"Bearer {auth_token}"},
+        files={"image": ("pic.txt", _make_png_bytes(), "image/png")},
+        timeout=10,
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["http_status"] == 400
+
+
+def test_classifier_jpg_suffix_rejected(auth_token):
+    """spec line 182: suffix must be '.jpeg'; '.jpg' is not accepted -> 400."""
+    r = requests.post(
+        f"{BASE_URL}/classifier",
+        headers={"Authorization": f"Bearer {auth_token}"},
+        files={"image": ("pic.jpg", _make_jpeg_bytes(), "image/jpeg")},
+        timeout=10,
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["http_status"] == 400
+
+
 def test_classifier_wrong_method(auth_token):
     r = requests.get(
         f"{BASE_URL}/classifier",
